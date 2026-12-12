@@ -26,24 +26,9 @@ static int lua_debugbreak(lua_State* L)
 
 static int lua_openawesomewotlk(lua_State* L)
 {
-    lua_pushnumber(L, 1.f);
+    lua_pushnumber(L, 40.f);
     lua_setglobal(L, "AwesomeWotlk");
-    
-    // Enable WeakAuras awesome features by providing C_NamePlate API
-    // This makes WeakAuras.IsAwesomeEnabled() return 1 (nameplate support)
-    lua_newtable(L);  // Create C_NamePlate table
-    
-    // Add a dummy GetNamePlateForUnit function - WeakAuras just checks for existence
-    lua_pushcfunction(L, [](lua_State* L) -> int {
-        // Simple dummy implementation - just return nil for now
-        // WeakAuras only checks if this function exists to enable nameplate features
-        lua_pushnil(L);
-        return 1;
-    });
-    lua_setfield(L, -2, "GetNamePlateForUnit");
-    
-    lua_setglobal(L, "C_NamePlate");  // Set as global C_NamePlate
-    
+
 #ifdef _DEBUG
     lua_pushcfunction(L, lua_debugbreak);
     lua_setglobal(L, "debugbreak");
@@ -152,6 +137,8 @@ static void OnAttach()
     EVASION_LOG_SUCCESS("ATTACH", "OnAttach: Initializing Hooks");
     Hooks::initialize(); // Basic hook setup
     EVASION_LOG_SUCCESS("ATTACH", "OnAttach: Hooks initialized");
+    Hooks::FrameXML::registerLuaLib(lua_openawesomewotlk);
+    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: AwesomeWotlk compatibility marker queued (version 40)");
     // Initialize modules that only register CVars/handlers and one small detour, safe pre-world
     EVASION_LOG_SUCCESS("ATTACH", "OnAttach: Initializing NamePlates");
     NamePlates::initialize();
@@ -183,6 +170,13 @@ static void OnAttach()
     EVASION_LOG_SUCCESS("ATTACH", "OnAttach: Initializing UnitAPI (unit flag/owner/token queries)");
     UnitAPI::initialize();
     EVASION_LOG_SUCCESS("ATTACH", "OnAttach: UnitAPI initialized");
+
+    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: Registering Inventory API");
+    Inventory::initialize();
+    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: Inventory API registered");
+    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: Registering Item API");
+    Item::initialize();
+    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: Item API registered");
     
     {
         LONG detErr = DetourTransactionCommit();
