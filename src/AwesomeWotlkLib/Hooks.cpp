@@ -757,16 +757,16 @@ using tCGameDestroy = void(__thiscall*)(void* self);
 static tCGameDestroy CGame_Destroy_orig =
     (decltype(CGame_Destroy_orig))0x00406B70;
 
+static void CGameDestroyShutdown() {
+    VoiceChat::shutdown();
+}
+
 static void __declspec(naked) CGame_Destroy_hk()
 {
     __asm {
         pushad
         pushfd
-    }
-
-    VoiceChat::shutdown();
-
-    __asm {
+        call CGameDestroyShutdown
         popfd
         popad
         mov eax, CGame_Destroy_orig

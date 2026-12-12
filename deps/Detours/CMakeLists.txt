@@ -17,6 +17,9 @@ add_library(
 		uimports.cpp
 )
 set_property(SOURCE uimports.cpp APPEND PROPERTY HEADER_FILE_ONLY true)
+set_source_files_properties(modules.cpp PROPERTIES
+	COMPILE_OPTIONS "/FI${CMAKE_CURRENT_SOURCE_DIR}/detours_fix.h"
+)
 
 target_compile_options(
 	${PROJECT_NAME} PRIVATE

@@ -548,7 +548,7 @@ static void onUpdateCallback()
                     lua_pop(L, 1);
 
                     if (it->flags & NamePlateFlag_Visible) {
-                        FrameScript::FireEvent(NAME_PLATE_OWNER_CHANGED, "%s", token);
+                        FrameScript::FireEvent(NAME_PLATE_OWNER_CHANGED, "%s", token.c_str());
                     }
                 }
             }

@@ -1,7 +1,5 @@
-cmake_minimum_required(VERSION 3.15)
+cmake_minimum_required(VERSION 3.20)
 project(AwesomeWotLK LANGUAGES CXX C)
-
-# Requires latest Windows10-SDK on building
 
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/build/$<CONFIG>")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/build/$<CONFIG>")
@@ -10,7 +8,7 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/build/$<CONFIG>")
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
 
 add_compile_definitions(
   WIN32_LEAN_AND_MEAN
@@ -19,18 +17,21 @@ add_compile_definitions(
   _UNICODE
 )
 
-if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
-  add_compile_options(/W3 /wd4458)
-  add_compile_options("$<$<CONFIG:Release>:/O2;/Gw;/GL;/DNDEBUG>")
-  add_compile_options("$<$<CONFIG:Debug>:/Od;/Zi;/DDEBUG>")
-  add_link_options("$<$<CONFIG:Release>:/LTCG>")
-  set(CMAKE_SYSTEM_VERSION 10.0)
-elseif (CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-  add_compile_options("$<$<CONFIG:Release>:/O2;/Gw;/GL;/DNDEBUG>")
-  add_compile_options("$<$<CONFIG:Debug>:/Od;/Zi;/DDEBUG>")
-  add_link_options("$<$<CONFIG:Release>:/LTCG>")
-else()
-  message(FATAL_ERROR "Unsupported toolset, use MSVC or Clang for build")
+if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang"
+   OR NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+  message(FATAL_ERROR "Build with cmake/toolchain-xwin-x86.cmake (clang-cl)")
+endif()
+
+set(CMAKE_CXX_FLAGS "/DWIN32 /D_WINDOWS /DNOWINBASEINTERLOCK /D_WIN32_WINNT=0x0601")
+add_compile_options(/W3 /wd4458)
+add_compile_options("$<$<CONFIG:Release>:/O2;/Gw;/DNDEBUG>")
+add_compile_options("$<$<CONFIG:Debug>:/Od;/Z7;/DDEBUG>")
+
+if(DEFINED XWIN_INCLUDE_FLAGS)
+  add_compile_options(${XWIN_INCLUDE_FLAGS})
+endif()
+if(DEFINED XWIN_LINK_FLAGS)
+  add_link_options(${XWIN_LINK_FLAGS})
 endif()
 
 set(CMAKE_DISABLE_SOURCE_CHANGES ON)

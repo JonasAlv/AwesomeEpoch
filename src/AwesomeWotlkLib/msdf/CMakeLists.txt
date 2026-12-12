@@ -28,7 +28,7 @@ target_include_directories(AwesomeMSDF PRIVATE
 # synchronous EH for just this target.
 target_compile_options(AwesomeMSDF PRIVATE /EHsc)
 
-# The DLL-wide flags pin _WIN32_WINNT=0x0601 (Win7) for the injector/Detours, but the MSDF
+# The DLL-wide flags pin _WIN32_WINNT=0x0601 (Win7) for Detours, but the MSDF
 # manager calls Windows 10 APIs (VirtualAlloc2 / MapViewOfFile3 / UnmapViewOfFile2, guarded at
 # runtime via GetProcAddress). Raise the SDK target for this library only: /U removes the Win7
 # pins, then /D re-sets them. NTDDI_VERSION must be >= NTDDI_WIN10_RS4 (0x0A000005) because newer

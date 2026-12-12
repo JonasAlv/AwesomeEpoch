@@ -48,7 +48,7 @@ struct TerrainClickEvent {
     float x, y, z;
     uint32_t button;
 };
-const char* idToStr[35] = {
+inline constexpr const char* idToStr[35] = {
     "INVTYPE_NON_EQUIP",              //  0
     "INVTYPE_HEAD",                   //  1
     "INVTYPE_NECK",                   //  2

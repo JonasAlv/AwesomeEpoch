@@ -46,7 +46,6 @@
 #include "GameClient.h"
 #include "Hooks.h"
 #include <sapi.h>
-#include <sphelper.h>
 #include <codecvt>
 #include <locale>
 #include <vector>
@@ -70,7 +69,11 @@
 // ============================================================================
 // Forward Declarations (to keep helpers independent of definition order)
 // ============================================================================
-struct VoiceTtsVoiceType;
+struct VoiceTtsVoiceType {
+    int voiceID;
+    std::wstring name;
+};
+
 static std::vector<VoiceTtsVoiceType> VoiceChat_GetTtsVoices();
 static void VoiceChat_InitVoice();
 
@@ -158,11 +161,6 @@ std::wstring Utf8ToWide(const char* utf8Str)
 // ============================================================================
 // Small Types & Helpers
 // ============================================================================
-struct VoiceTtsVoiceType {
-    int voiceID;
-    std::wstring name;
-};
-
 // Resolve a voice name by its index (returns UTF-8)
 static std::string GetVoiceNameByID(int voiceID)
 {
@@ -260,6 +258,37 @@ static void VoiceChat_InitCOM()
     }
 }
 
+static HRESULT VoiceChat_EnumTokens(IEnumSpObjectTokens** tokens)
+{
+    if (!tokens) return E_POINTER;
+    *tokens = nullptr;
+
+    ISpObjectTokenCategory* category = nullptr;
+    HRESULT hr = CoCreateInstance(
+        CLSID_SpObjectTokenCategory, nullptr, CLSCTX_ALL,
+        IID_ISpObjectTokenCategory, reinterpret_cast<void**>(&category));
+    if (SUCCEEDED(hr)) {
+        hr = category->SetId(SPCAT_VOICES, FALSE);
+        if (SUCCEEDED(hr)) {
+            hr = category->EnumTokens(nullptr, nullptr, tokens);
+        }
+        category->Release();
+    }
+    return hr;
+}
+
+static void VoiceChat_ClearEvent(SPEVENT& event)
+{
+    if (event.elParamType == SPET_LPARAM_IS_POINTER ||
+        event.elParamType == SPET_LPARAM_IS_STRING) {
+        CoTaskMemFree(reinterpret_cast<void*>(event.lParam));
+    } else if ((event.elParamType == SPET_LPARAM_IS_TOKEN ||
+                event.elParamType == SPET_LPARAM_IS_OBJECT) && event.lParam) {
+        reinterpret_cast<IUnknown*>(event.lParam)->Release();
+    }
+    event = {};
+}
+
 // ============================================================================
 // SAPI helpers
 // ============================================================================
@@ -267,7 +296,7 @@ static bool VoiceChat_StartSpeakNow(int voiceID, const std::wstring& text, int r
 {
     // Select voice by index
     IEnumSpObjectTokens* pEnum = nullptr; ULONG count = 0;
-    HRESULT hr = SpEnumTokens(SPCAT_VOICES, NULL, NULL, &pEnum);
+    HRESULT hr = VoiceChat_EnumTokens(&pEnum);
     bool voiceSet = false;
     if (SUCCEEDED(hr) && pEnum) {
         ISpObjectToken* pToken = nullptr; ULONG index = 0;
@@ -335,7 +364,7 @@ static void __stdcall OnSpeechNotify(WPARAM /*wParam*/, LPARAM /*lParam*/)
                 break;
             }
         }
-        ::SpClearEvent(&ev);
+        VoiceChat_ClearEvent(ev);
     }
 }
 
@@ -368,7 +397,7 @@ static std::vector<VoiceTtsVoiceType> VoiceChat_GetTtsVoices()
     IEnumSpObjectTokens* pEnum = nullptr;
     ULONG count = 0;
 
-    HRESULT hr = SpEnumTokens(SPCAT_VOICES, NULL, NULL, &pEnum);
+    HRESULT hr = VoiceChat_EnumTokens(&pEnum);
     if (SUCCEEDED(hr) && pEnum)
     {
         ISpObjectToken* pToken = nullptr;
@@ -376,7 +405,7 @@ static std::vector<VoiceTtsVoiceType> VoiceChat_GetTtsVoices()
         while (pEnum->Next(1, &pToken, &count) == S_OK && count)
         {
             WCHAR* description = nullptr;
-            if (SUCCEEDED(SpGetDescription(pToken, &description)) && description)
+            if (SUCCEEDED(pToken->GetStringValue(nullptr, &description)) && description)
             {
                 voices.push_back({ static_cast<int>(index), description });
                 CoTaskMemFree(description);
