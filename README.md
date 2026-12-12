@@ -1,73 +1,65 @@
 # AwesomeEpoch
 <img width="999" height="698" alt="image" src="https://github.com/user-attachments/assets/a647942a-7773-45b8-bfc3-fa80ec2063c2" />
 
-AwesomeEpoch is a utility designed to enhance the **World of Warcraft** experience by launching the base **World of Warcraft 3.3.5a** client (`Wow.exe`) with the **AwesomeWotlkInjector**, enabling modern client features through custom CVar settings. This tool brings quality-of-life (QoL) improvements, such as the modern **Interaction Button** and the **Nameplates API**, allowing seamless integration with the **WeakAuras** addon for features like reactive spell anchoring (e.g., Overpower) and enemy castbars over nameplates. Users can customize the game executable path and perform manual injections if preferred. The injection method is safer from bans than the patched client method from vanilla awesome_wotlk.
+AwesomeEpoch adds modern quality-of-life features to the 32-bit World of Warcraft 3.3.5a client. Its DLL loads automatically under any Proton version or Wine through a `version.dll` proxy; no separate launcher is needed.
 
 ## Features
 - **Stance & Form Dancing**: Change stance or form and cast another spell in the **same click**.
-  - Put the stance line **above** the ability it enables. A macro that casts the ability first and swaps stance afterwards was written for the old two-click behaviour and will still take two clicks.
-- **Modern Interaction Button**: Adds a modern client-style interaction button for smoother gameplay, similar to modern WoW.
-- **Advanced Nameplates API**: Enables the **WeakAuras** addon to:
-  - Anchor reactive spells like Overpower for better visibility.
-  - Display castbars over enemy nameplates for improved situational awareness.
-- **Cursor-Targeted Macros**: `[@cursor]` and `[@playerlocation]` place ground-targeted spells without the second click — `/cast [@cursor] Blizzard`
-- **See-Through-Walls Camera**: Retail-style camera collision — when the camera would clip into a wall or doorframe, the obstruction fades to translucent instead of the camera snap-zooming onto your character. Enable with `/console cameraIndirectVisibility 1`; fade strength via `cameraIndirectAlpha` (0.6–1.0, default 0.6).
-- **Unit Info API**: New Lua queries for addons and WeakAuras — `UnitIsSilenced`, `UnitIsDisarmed`, `UnitIsControlled` (fleeing, confused, stunned or pacified), `UnitOccupations` (NPC flags — vendor, repair, flightmaster…), `UnitOwner` (a pet or totem's owner name and GUID), `UnitTokenFromGUID` (a GUID back to a unit token, nameplates included) and `GetSpellBaseCooldown` (cooldown and GCD in milliseconds).
-- **Custom Game Path**: Set a custom path, folder, or filename for the client executable (defaults to `Wow.exe`) via `gameExeLocation.txt`, even if it’s outside default locations (e.g., Program Files, C:\Games).
-- **Manual Injection Option**: Run the injector directly with a simple command for users who prefer manual control.
-- **MSDF Vector Fonts**: Crisp, vector-based (MSDF) text rendering ported from upstream `awesome_wotlk`, controlled by the `MSDFMode` CVar (`0` = off, `1` = on, `2` = on incl. unsafe fonts). Requires `skia.dll`, which ships in the release but must be moved into your **game folder** (next to `Wow.exe`) — the client resolves it from there, not from the release folder.
+  - Put the stance line above the ability it enables. A macro that casts the ability first and swaps stance afterwards was written for the old two-click behaviour and will still take two clicks.
+- **Modern Interaction Button**: Adds a modern client-style interaction button for smoother gameplay.
+- **Advanced Nameplates API**: Enables WeakAuras to anchor reactive spells such as Overpower and display castbars over enemy nameplates.
+- **Cursor-Targeted Macros**: `[@cursor]` and `[@playerlocation]` place ground-targeted spells without the second click — `/cast [@cursor] Blizzard`.
+- **See-Through-Walls Camera**: Retail-style camera collision fades obstructions instead of snap-zooming. Enable with `/console cameraIndirectVisibility 1`; set fade strength with `cameraIndirectAlpha` (0.6–1.0).
+- **Unit Info API**: Adds `UnitIsSilenced`, `UnitIsDisarmed`, `UnitIsControlled`, `UnitOccupations`, `UnitOwner`, `UnitTokenFromGUID`, and `GetSpellBaseCooldown` for addons and WeakAuras.
+- **MSDF Vector Fonts**: Crisp, vector-based text rendering controlled by `MSDFMode` (`0` = off, `1` = on, `2` = on including unsafe fonts). Requires the included `skia.dll`.
 - **Additional QoL Features**: Various enhancements to improve gameplay.
 
-## Prerequisites
-- The base **World of Warcraft 3.3.5a** client installed, with `Wow.exe` accessible (the tool also supports `Project-Epoch.exe` or `Ascension.exe` if that's what your install uses — see **Custom Game Path** below).
-- **Addons** (required for full functionality):
-  - **AwesomeEpochManager**: Enables custom CVar settings for modern features. (download below)
-  - **PlateCastBarFixed**: Castbars on all nameplates
-  - (Optional) WeakAuras: WeakAuras is a powerful and flexible framework that allows the display of highly customizable graphics on World of Warcraft's user interface to indicate buffs, debuffs, and other relevant information. NoM0Re version. (download below)
-  - (Optional) Flash: For notifications on minimized icon bar
-  - Download and install these addons in your game client's `Interface\AddOns` folder.
+## Installation on Linux (Proton/Wine)
 
-## Installation
-1. **Download the Latest Release**:
-   - Download AwesomeEpoch.zip from [one of the release](https://github.com/thierbig/AwesomeEpoch/releases)
-   - Extract the AwesomeEpoch folder to a location of your choice (e.g., `C:\Users\YourName\AwesomeEpoch`).
-   - Move the file **skia.dll** into the game client's folder next to other .dlls.
+Use the 32-bit WoW 3.3.5a client (build 12340). Download and extract `AwesomeEpoch.zip`, then copy these files beside `Wow.exe`:
 
-2. **Install Required Addons**:
-   - Download **AwesomeEpochManager** from [releases](https://github.com/thierbig/AwesomeEpoch/releases/download/2.0/Addons.zip)
-   - Download [PlateCastBarFixed](https://github.com/thierbig/PlateCastBar-3.3.5-Fixed/archive/refs/heads/main.zip)
-   - (Optional) Download [WeakAuras](https://github.com/NoM0Re/WeakAuras-WotLK/archive/refs/heads/master.zip)
-   - Place the addons in your game client's `Interface\AddOns` directory (e.g., `C:\Program Files\World of Warcraft\Interface\AddOns`).
-     
-3. **Optional: Set Custom Game Path**:
-   - Edit `gameExeLocation.txt` in the extracted folder, and set a value.
-   - Set it to the full path of your client executable, just its folder, or a bare filename (e.g., `E:\Games\epoch_live_bon`, `E:\Games\epoch_live_bon\Wow.exe`, or just `Wow.exe`).
-   - Leave it commented (or delete the file) to use the default search order: `Wow.exe`, then `Project-Epoch.exe`, then `Ascension.exe`.
+- `version.dll`
+- `AwesomeWotlkLib.dll`
+- `skia.dll`
+- `Fonts_AwesomeWotLK/` (optional custom `.ttf`/`.otf` fonts; see its `README.txt`)
 
-## Usage
-AwesomeEpoch works by **injection** — the DLL is loaded into your running client. The default way is a single double-click; a manual command-prompt version is there if you want it.
+Extract `Addons.zip` into the client's `Interface/AddOns` directory. It contains AwesomeEpochManager and Flash. PlateCastBarFixed is available [here](https://github.com/thierbig/PlateCastBar-3.3.5-Fixed/archive/refs/heads/main.zip); WeakAuras is optional ([NoM0Re version](https://github.com/NoM0Re/WeakAuras-WotLK/archive/refs/heads/master.zip)).
 
-### Double-Click (Default)
-Once your client is configured, this is the whole flow:
+Enable the native proxy with `WINEDLLOVERRIDES="version=n,b"`:
 
-1. (First time only) Point `gameExeLocation.txt` at your client — see **Set Custom Game Path** above. Leave it as-is to use the default search order (`Wow.exe`, then `Project-Epoch.exe`, then `Ascension.exe`).
-2. **Double-click `AwesomeEpoch.exe`.** (If injection fails, right-click → *Run as administrator*.)
+- **Steam**: Add `WINEDLLOVERRIDES="version=n,b" %command%` to the game's Launch Options.
+- **Lutris**: In the game's configuration, add an environment variable named `WINEDLLOVERRIDES` with value `version=n,b`.
+- **Heroic**: In the game's settings, add `WINEDLLOVERRIDES=version=n,b` under Environment Variables.
+- **Bottles**: Add `WINEDLLOVERRIDES=version=n,b` to the bottle's environment variables.
+- **Standalone Wine/Proton**: Run `WINEDLLOVERRIDES="version=n,b" wine Wow.exe` from the game directory.
 
-That's it. The launcher starts your client if it isn't already running, waits for it to load, and injects `AwesomeWotlkLib.dll` — no command line, no manual steps. It writes an `AutoInject_Awesome.log` next to itself if you need to check what happened.
+Without this override, Wine uses its built-in `version.dll` and the client runs unmodified.
 
-### Manual Injection (Advanced)
-Same injection, driven by hand instead of the launcher — handy if you start the client through some other launcher and just want to inject into it.
+## Build from source on Linux
 
-1. Start the game client yourself (via its launcher, or by running the exe directly) and let it fully load.
-2. Open a Command Prompt as administrator and navigate to the release folder:
-   ```
-   cd C:\Users\YourName\AwesomeEpoch
-   ```
-3. Run the injector:
-   ```
-   AwesomeWotlkInjector.exe
-   ```
-   `AwesomeWotlkInjector.exe` reads `gameExeLocation.txt` (in the folder it runs from) to find the running client process and injects the CVar features into it.
+On CachyOS/Arch Linux, install the build tools and xwin:
+
+```bash
+sudo pacman -S cmake ninja clang lld llvm
+cargo install xwin
+export PATH="$HOME/.cargo/bin:$PATH"
+xwin --accept-license --arch x86 splat --output "$HOME/.local/share/xwin"
+```
+
+Then build the release DLLs:
+
+```bash
+scripts/build.sh Release
+```
+
+The output is in `build/Release/`. To build a debug configuration, run `scripts/build.sh Debug`. Set `XWIN_DIR` if the xwin SDK/CRT was installed somewhere other than `$HOME/.local/share/xwin`.
+
+## Troubleshooting
+
+- **The proxy is not loading**: Confirm `version.dll` is beside `Wow.exe` and that the launch environment includes `WINEDLLOVERRIDES="version=n,b"`. Run with `WINEDEBUG=+loaddll` and look for `version.dll` loaded as `native`.
+- **The feature DLL does not load**: Keep `AwesomeWotlkLib.dll` and `skia.dll` beside `version.dll` and `Wow.exe`. All three files must be the 32-bit release builds.
+- **Inspect startup logs**: Set `AWESOME_VERBOSE=1` in the launch environment. The log is `%TEMP%\evasion_log.txt` in the active Wine/Proton prefix (typically `drive_c/users/<user>/Temp/evasion_log.txt`).
+- **A custom font is missing**: Put supported `.ttf` or `.otf` files in `Fonts_AwesomeWotLK/` beside the DLLs.
 
 ### Interaction Button for handheld console
 <img width="930" height="102" alt="image" src="https://github.com/user-attachments/assets/cdd0fc44-e796-4891-a722-1f5f1932e25d" />
@@ -76,28 +68,11 @@ Same injection, driven by hand instead of the launcher — handy if you start th
 <img width="365" height="503" alt="image" src="https://github.com/user-attachments/assets/db57b337-9bff-4bc7-b82a-b134e7c18ed6" />
 <img width="1216" height="911" alt="image" src="https://github.com/user-attachments/assets/674fb2f8-3efb-47c7-81d9-6394d6338248" />
 
-
 ### Enabling Castbars
-To enable castbars over all enemy nameplates, you need to install [PlateCastBarFixed](https://github.com/thierbig/PlateCastBar-3.3.5-Fixed/archive/refs/heads/main.zip)
-
-## Troubleshooting
-- **Injection not working**:
-  - Ensure `gameExeLocation.txt` contains a valid path to your game client executable or its folder, or leave it commented for default paths.
-  - Run `AwesomeEpoch.exe` (or `AwesomeWotlkInjector.exe`) as administrator.
-  - Check `AutoInject_Awesome.log` in the release folder for what the launcher tried and where it failed.
-- **Injection fails**:
-  - For manual injection, verify the game client is running before injecting.
-  - Make sure `AwesomeWotlkLib.dll` is in the same folder as `AwesomeEpoch.exe`.
-  - Make sure `skia.dll` is in your **game folder** (next to `Wow.exe`), not in the release folder — `AwesomeWotlkLib.dll` imports it, so injection fails without it there.
-  - Ensure you have the required addons (`AwesomeEpochManager`, `Flash`, `WeakAuras`).
-  
-
-## Notes
-- **Run as Administrator**: Always run `AwesomeEpoch.exe` (or `AwesomeWotlkInjector.exe`) with administrator privileges to avoid permission issues.
-- **Support**: For issues or feature requests, create an issue on the [GitHub Issues](https://github.com/thierbig/AwesomeEpoch/issues) page.
+To enable castbars over all enemy nameplates, install [PlateCastBarFixed](https://github.com/thierbig/PlateCastBar-3.3.5-Fixed/archive/refs/heads/main.zip).
 
 ## Credits
-AwesomeEpoch is built upon the **awesome_wotlk** project by **[someweirdhuman](https://github.com/someweirdhuman)**, **[NoM0Re](https://github.com/NoM0Re)** and **[FrostAtom](https://github.com/FrostAtom)**. Their work on the [awesome_wotlk](https://github.com/someweirdhuman/awesome_wotlk) patcher enables the modern CVar features that make this tool possible. Thank you for their contributions to the WoW community!
+AwesomeEpoch is built upon the **awesome_wotlk** project by **[someweirdhuman](https://github.com/someweirdhuman)**, **[NoM0Re](https://github.com/NoM0Re)** and **[FrostAtom](https://github.com/FrostAtom)**. Their work on [awesome_wotlk](https://github.com/someweirdhuman/awesome_wotlk) enables the modern CVar features that make this project possible. Thank you for your contributions to the WoW community!
 
 ## Other Mods I maintain
 - [PlateCastBarFixed](https://github.com/thierbig/PlateCastBar-3.3.5-Fixed)
