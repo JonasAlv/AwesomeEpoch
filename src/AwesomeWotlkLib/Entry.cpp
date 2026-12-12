@@ -193,10 +193,6 @@ static void OnAttach()
         }
     }
 
-    // Ensure CVars right after basic hooks are in place
-    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: Ensuring custom CVars are registered (early)");
-    Hooks::ensureCustomCVarsRegistered();
-    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: Early CVars ensure completed");
 }
 
 static DWORD WINAPI AttachThread(LPVOID) {
@@ -206,7 +202,8 @@ static DWORD WINAPI AttachThread(LPVOID) {
         EVASION_LOG_SUCCESS("ATTACH", "AttachThread: OnAttach completed");
     }
     __except(EXCEPTION_EXECUTE_HANDLER) {
-        EVASION_LOG_ERROR("ATTACH", "AttachThread: EXCEPTION CAUGHT!");
+        EVASION_LOG_ERROR("ATTACH", std::string("AttachThread: EXCEPTION CAUGHT (code=") +
+            std::to_string(GetExceptionCode()) + ")");
     }
     return 0;
 }
@@ -216,17 +213,17 @@ int __stdcall DllMain(HMODULE hModule, DWORD reason, LPVOID)
     if (reason == DLL_PROCESS_ATTACH) {
         // Emergency crash protection
         __try {
-            // Check verbosity setting from environment variable
-            bool verboseMode = false; // Default to verbose
+            // Logging is enabled by default; set AWESOME_VERBOSE=0 to disable it.
+            bool verboseMode = true;
             char* envVar = nullptr;
             size_t len = 0;
             if (_dupenv_s(&envVar, &len, "AWESOME_VERBOSE") == 0 && envVar != nullptr) {
-                verboseMode = (strcmp(envVar, "1") == 0 || _stricmp(envVar, "true") == 0);
+                verboseMode = strcmp(envVar, "0") != 0 && _stricmp(envVar, "false") != 0;
                 free(envVar);
             }
             
             // Initialize logging FIRST - respect verbosity setting
-            EvasionLogger::Logger::Initialize(verboseMode, verboseMode); // Console + file logging based on verbosity
+            EvasionLogger::Logger::Initialize(false, verboseMode);
             if (verboseMode) {
                 EVASION_LOG_SUCCESS("INIT", "DLL_PROCESS_ATTACH started");
             }

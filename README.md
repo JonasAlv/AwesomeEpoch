@@ -58,7 +58,7 @@ The output is in `build/Release/`. To build a debug configuration, run `scripts/
 
 - **The proxy is not loading**: Confirm `version.dll` is beside `Wow.exe` and that the launch environment includes `WINEDLLOVERRIDES="version=n,b"`. Run with `WINEDEBUG=+loaddll` and look for `version.dll` loaded as `native`.
 - **The feature DLL does not load**: Keep `AwesomeWotlkLib.dll` and `skia.dll` beside `version.dll` and `Wow.exe`. All three files must be the 32-bit release builds.
-- **Inspect startup logs**: Set `AWESOME_VERBOSE=1` in the launch environment. The log is `%TEMP%\evasion_log.txt` in the active Wine/Proton prefix (typically `drive_c/users/<user>/Temp/evasion_log.txt`).
+- **Inspect startup logs**: Logging is enabled by default. The log is `evasion_log.txt` beside `Wow.exe` and the DLLs. Set `AWESOME_VERBOSE=0` to disable it.
 - **A custom font is missing**: Put supported `.ttf` or `.otf` files in `Fonts_AwesomeWotLK/` beside the DLLs.
 
 ### Interaction Button for handheld console

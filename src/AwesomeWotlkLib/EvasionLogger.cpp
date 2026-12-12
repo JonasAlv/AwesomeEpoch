@@ -1,4 +1,5 @@
 #include "EvasionLogger.h"
+#include <filesystem>
 #include <iomanip>
 #include <ctime>
 
@@ -33,16 +34,21 @@ namespace EvasionLogger {
         }
         
         if (enableFile) {
-            // Create log file in temp directory
-            char tempPath[MAX_PATH];
-            GetTempPathA(MAX_PATH, tempPath);
-            std::string logPath = std::string(tempPath) + "evasion_log.txt";
+            std::wstring executablePath(32768, L'\0');
+            const DWORD pathLength = GetModuleFileNameW(
+                nullptr, executablePath.data(), static_cast<DWORD>(executablePath.size()));
+            if (pathLength == 0 || pathLength >= executablePath.size()) {
+                OutputDebugStringW(L"AwesomeEpoch: unable to resolve Wow.exe path for log file.\n");
+                g_fileEnabled = false;
+                return false;
+            }
+            executablePath.resize(pathLength);
+            const std::filesystem::path logPath =
+                std::filesystem::path(executablePath).parent_path() / L"evasion_log.txt";
             
             g_logFile.open(logPath, std::ios::app);
             if (!g_logFile.is_open()) {
-                if (enableConsole) {
-                    std::cerr << "[ERROR] Failed to open log file: " << logPath << std::endl;
-                }
+                OutputDebugStringW(L"AwesomeEpoch: unable to open evasion_log.txt beside Wow.exe.\n");
                 g_fileEnabled = false;
                 return false;
             }

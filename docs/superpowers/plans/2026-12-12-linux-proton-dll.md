@@ -138,8 +138,8 @@
 - [ ] **Step 1: Write `scripts/smoke-wine.sh <game_dir> [--without-lib]`:**
   - Copies `version.dll`, `AwesomeWotlkLib.dll` and `skia.dll` into `<game_dir>`. With `--without-lib`, it copies only `version.dll` and removes the other two.
   - Uses a throwaway prefix `WINEPREFIX=build/smoke-prefix`.
-  - Runs `WINEDEBUG=+loaddll WINEDLLOVERRIDES="version=n,b" AWESOME_VERBOSE=1 timeout 60 wine Wow.exe` from `<game_dir>`, with stderr saved to `build/smoke-wine.log`.
-  - Checks: the log has a `loaddll` line for `version.dll` marked `native`. Normal mode also needs a line for `AwesomeWotlkLib.dll` and `skia.dll`, and the prefix's `%TEMP%/evasion_log.txt` must contain `OnAttach: Detour transaction committed (status=0)`. `--without-lib` checks that `Wow.exe` is still running at the timeout (exit code 124 from `timeout`).
+  - Runs `WINEDEBUG=+loaddll WINEDLLOVERRIDES="version=n,b" timeout 60 wine Wow.exe` from `<game_dir>`, with stderr saved to `build/smoke-wine.log`.
+  - Checks: the log has a `loaddll` line for `version.dll` marked `native`. Normal mode also needs a line for `AwesomeWotlkLib.dll` and `skia.dll`, and `<game_dir>/evasion_log.txt` must contain `OnAttach: Detour transaction committed (status=0)`. `--without-lib` checks that `Wow.exe` is still running at the timeout (exit code 124 from `timeout`).
   - Prints `SMOKE PASS` / `SMOKE FAIL: <reason>`.
 - [ ] **Step 2: Run normal mode:** `scripts/smoke-wine.sh /home/me/Downloads/Torrent/ChromieCraft_3.3.5a` → `SMOKE PASS`. Ask the user to look at the login screen during the run. It should have no TOS/EULA prompt, and `/console MSDFMode` (after login, if they can) should be recognised.
 - [ ] **Step 3: Run negative mode:** `scripts/smoke-wine.sh … --without-lib` → `SMOKE PASS`. Then re-copy all three DLLs (or remove them, whichever the user prefers).
@@ -160,7 +160,7 @@
 - [ ] **Step 4: README:** replace Installation/Usage/Troubleshooting/Notes with:
   - Linux/Proton install: drop the 3 DLLs next to `Wow.exe`, install addons, and set `WINEDLLOVERRIDES="version=n,b" %command%` (Steam). Also cover the equivalent env var in Lutris / Heroic / Bottles / plain `wine`.
   - Build-from-source (`pacman -S cmake ninja clang lld llvm`, `cargo install xwin`, the splat command, `scripts/build.sh`).
-  - Troubleshooting: run with `WINEDEBUG=+loaddll` to see whether `version.dll` loaded as native; `AWESOME_VERBOSE=1` log location.
+  - Troubleshooting: run with `WINEDEBUG=+loaddll` to see whether `version.dll` loaded as native; logging is enabled by default beside `Wow.exe` and can be disabled with `AWESOME_VERBOSE=0`.
   Remove every mention of `.exe` tools, `gameExeLocation.txt`, administrator rights, and "safer from bans". Keep Features (minus "Custom Game Path" and "Manual Injection Option") and Credits.
 - [ ] **Step 5:** `grep -rnE "\.exe tools|AwesomeEpoch\.exe|Injector|gameExeLocation|Administrator" README.md` → no output.
 - [ ] **Step 6:** Commit: `git commit -m "docs,ci: Linux build, packaging and Proton install instructions"`

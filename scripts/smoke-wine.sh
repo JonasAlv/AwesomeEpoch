@@ -20,6 +20,7 @@ repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 build_dir="$repo_root/build/Release"
 prefix="$repo_root/build/smoke-prefix"
 log_file="$repo_root/build/smoke-wine.log"
+attach_log="$game_dir/evasion_log.txt"
 game_exe="$game_dir/Wow.exe"
 dlls=(version.dll AwesomeWotlkLib.dll skia.dll)
 for name in "${dlls[@]}"; do
@@ -51,9 +52,15 @@ restore_game_files() {
                 rm -f -- "$game_dir/$name"
             fi
         done
+        if [[ -f "$backup_dir/evasion_log.txt" ]]; then
+            cp -a -- "$backup_dir/evasion_log.txt" "$attach_log"
+        else
+            rm -f -- "$attach_log"
+        fi
     fi
     rm -f -- "$backup_dir/version.dll" \
-        "$backup_dir/AwesomeWotlkLib.dll" "$backup_dir/skia.dll"
+        "$backup_dir/AwesomeWotlkLib.dll" "$backup_dir/skia.dll" \
+        "$backup_dir/evasion_log.txt"
     rmdir -- "$backup_dir"
 }
 trap restore_game_files EXIT
@@ -66,6 +73,12 @@ for name in "${dlls[@]}"; do
         cp -a -- "$game_dir/$name" "$backup_dir/$name"
     fi
 done
+if [[ -e "$attach_log" || -L "$attach_log" ]]; then
+    if [[ ! -f "$attach_log" ]]; then
+        fail "$attach_log exists but is not a regular file"
+    fi
+    cp -a -- "$attach_log" "$backup_dir/evasion_log.txt"
+fi
 backups_ready=true
 
 cp -- "$build_dir/version.dll" "$game_dir/version.dll"
@@ -77,14 +90,13 @@ else
 fi
 
 mkdir -p -- "$prefix"
-find "$prefix/drive_c/users" -type f -iname evasion_log.txt -delete 2>/dev/null || true
+rm -f -- "$attach_log"
 set +e
 (
     cd -- "$game_dir"
     WINEPREFIX="$prefix" \
         WINEDEBUG=+loaddll \
         WINEDLLOVERRIDES="version=n,b" \
-        AWESOME_VERBOSE=1 \
         timeout 60 wine Wow.exe
 ) >"$log_file" 2>&1
 wine_status=$?
@@ -105,10 +117,18 @@ else
         fi
     done
 
-    attach_log=$(find "$prefix/drive_c/users" -type f -iname evasion_log.txt -print -quit 2>/dev/null || true)
-    if [[ -z "$attach_log" ]] ||
+    if [[ ! -f "$attach_log" ]] ||
        ! grep -Fq "OnAttach: Detour transaction committed (status=0)" "$attach_log"; then
-        fail "OnAttach detour transaction was not confirmed in the Wine temp log"
+        fail "OnAttach detour transaction was not confirmed in $attach_log"
+    fi
+    if ! grep -Fq "AttachThread: OnAttach completed" "$attach_log"; then
+        fail "AttachThread did not complete successfully; see $attach_log"
+    fi
+    if grep -Fq "AttachThread: EXCEPTION CAUGHT" "$attach_log"; then
+        fail "AttachThread caught an exception; see $attach_log"
+    fi
+    if ! grep -Eq "CVars_Initialize_hk: processed=|ensureCustomCVarsRegistered: total=" "$attach_log"; then
+        fail "Custom CVar registration was not confirmed in $attach_log"
     fi
 fi
 

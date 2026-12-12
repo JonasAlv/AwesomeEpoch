@@ -199,6 +199,12 @@ void Hooks::FrameXML::registerEvent(const char* str) { s_customEvents.push_back(
 static void (*FrameScript_FillEvents_orig)(const char** list, size_t count) = (decltype(FrameScript_FillEvents_orig))0x0081B5F0;
 static void FrameScript_FillEvents_hk(const char** list, size_t count)
 {
+    static bool s_customCVarsEnsured = false;
+    if (!s_customCVarsEnsured) {
+        Hooks::ensureCustomCVarsRegistered();
+        s_customCVarsEnsured = true;
+    }
+
     std::vector<const char*> events;
     events.reserve(count + s_customEvents.size());
     events.insert(events.end(), &list[0], &list[count]);
