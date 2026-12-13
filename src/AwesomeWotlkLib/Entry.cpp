@@ -1,260 +1,104 @@
+#include <Windows.h>
+
+#include <string>
+
 #include "BugFixes.h"
+#include "Camera.h"
 #include "CommandLine.h"
-#include "NamePlates.h"
-#include "Misc.h"
-#include "Hooks.h"
+#include "D3D.h"
+#include "EvasionLogger.h"
+#include "Extensions.h"
 #include "Inventory.h"
 #include "Item.h"
+#include "LuaSwap.h"
+#include "MSDF.h"
+#include "Misc.h"
+#include "NamePlates.h"
 #include "Spell.h"
+#include "StanceDance.h"
 #include "UnitAPI.h"
-#include <Windows.h>
-#include <Detours/detours.h>
-#include "VoiceChat.h"
-#include "EvasionLogger.h"
-#include <cstdlib>
-#include "MSDFBridge.h"
+#include "WorldCull.h"
 
-// Forward declarations
-static void OnRealAttach();
+#include "include/Lib/Lua.h"
 
-static int lua_debugbreak(lua_State* L)
-{
-    if (IsDebuggerPresent())
-        DebugBreak();
-    return 0;
-}
-
-static int lua_openawesomewotlk(lua_State* L)
-{
-    lua_pushnumber(L, 40.f);
-    lua_setglobal(L, "AwesomeWotlk");
+namespace {
+constexpr DWORD kStartupRetryBudgetMs = 5000;
 
 #ifdef _DEBUG
-    lua_pushcfunction(L, lua_debugbreak);
-    lua_setglobal(L, "debugbreak");
+int luaDebugBreak(LuaState*) {
+    if (IsDebuggerPresent()) { DebugBreak(); }
+    return 0;
+}
+#endif
+
+int luaOpenAwesomeWotlk(LuaState* l) {
+    lua::pushNumber(l, 40);
+    lua::setGlobal(l, "AwesomeWotlk");
+
+#ifdef _DEBUG
+    lua::pushCFunction(l, luaDebugBreak);
+    lua::setGlobal(l, "debugbreak", true);
 #endif
     return 0;
 }
 
-static void OnRealAttach()
-{
-    __try {
-        EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: Starting function");
-        
-        // Removed fake TOS/EULA memory writes - they were causing crashes
-        // Real TOS/EULA handling should be done through proper game APIs if needed
+void onAttach() {
+    // The Epoch 12342 client validates native callbacks against this [min, max) range.
+    // DLL-backed Lua callbacks are outside the WoW image, so retain the existing 32-bit
+    // user-mode range needed for their registration.
+    *reinterpret_cast<DWORD*>(0x00D415B8) = 1;
+    *reinterpret_cast<DWORD*>(0x00D415BC) = 0x7FFFFFFF;
 
-        // Initialize modules
-        EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: Starting module initialization");
-        EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: DetourTransactionBegin");
-        DetourTransactionBegin();
-        EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: DetourUpdateThread(GetCurrentThread())");
-        DetourUpdateThread(GetCurrentThread());
-        
-        EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: About to initialize Hooks");
-        Hooks::initialize();
-        EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: Hooks initialized");
-        
-        // EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: About to initialize BugFixes (disabled)");
-        // BugFixes::initialize();
-        // EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: BugFixes initialized");
-        
-        // EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: About to initialize CommandLine (disabled)");
-        // CommandLine::initialize();
-        // EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: CommandLine initialized");
-        
-        // EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: About to initialize Inventory (disabled)");
-        // Inventory::initialize();
-        // EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: Inventory initialized");
-        
-        // EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: About to initialize Item (disabled)");
-        // Item::initialize();
-        // EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: Item initialized");
-        
-        // NamePlates and Misc were initialized early in OnAttach to ensure CVars and handlers are queued before UI init
-        EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: Skipping NamePlates/Misc (already initialized in OnAttach)");
-        
-        // UnitAPI was initialized early in OnAttach so its Lua lib is queued before FrameXML opens.
-        EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: Skipping UnitAPI (already initialized in OnAttach)");
-        
-        // Spell was initialized early in OnAttach so its CVar is queued before CVars_Initialize.
-        EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: Skipping Spell (already initialized in OnAttach)");
-        
-        // EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: About to initialize VoiceChat (disabled)");
-        // VoiceChat::initialize();
-        // EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: VoiceChat initialized");
-        
-        // Ensure all queued custom CVars are registered even if CVars_Initialize ran before our detour
-        EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: Ensuring custom CVars are registered");
-        Hooks::ensureCustomCVarsRegistered();
-        EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: Custom CVars ensured");
+    *reinterpret_cast<DWORD*>(0x00B6AF54) = 1;  // TOSAccepted
+    *reinterpret_cast<DWORD*>(0x00B6AF5C) = 1;  // EULAAccepted
 
-        EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: About to commit Detour transaction");
-        {
-            LONG detErr = DetourTransactionCommit();
-            if (detErr == NO_ERROR) {
-                EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: Detour transaction committed (status=0)");
-            } else {
-                EVASION_LOG_ERROR("REAL_ATTACH", std::string("OnRealAttach: Detour transaction commit failed (status=") + std::to_string(detErr) + ")");
-            }
-        }
+    EVASION_LOG_SUCCESS("ATTACH", "Initializing upstream runtime modules");
+    hookkit::HookTransaction tx{hookkit::RetryBudget{kStartupRetryBudgetMs}};
 
-        // Register base
-        // EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: About to register Lua library");
-        // Hooks::FrameXML::registerLuaLib(lua_openawesomewotlk);
-        // EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: Lua library registered");
-        
-        EVASION_LOG_SUCCESS("REAL_ATTACH", "OnRealAttach: Function completed successfully");
+    extensions::initialize(tx);
+    d3d::initialize(tx);
+    camera::initialize(tx);
+    bug_fixes::initialize(tx);
+    command_line::initialize(tx);
+    lua_swap::initialize(tx);
+    inventory::initialize(tx);
+    item::initialize(tx);
+    msdf::initialize(tx);
+    name_plates::initialize(tx);
+    misc::initialize(tx);
+    unit_api::initialize(tx);
+    spell::initialize(tx);
+    stance_dance::initialize(tx);
+    world_cull::initialize(tx);
+
+    extensions::console::kLuaLibRegistry->add(luaOpenAwesomeWotlk);
+
+    const LONG status = tx.commit();
+    if (status != NO_ERROR) {
+        EVASION_LOG_ERROR("ATTACH", "Hook transaction failed with status " + std::to_string(status));
+        return;
     }
-    __except(EXCEPTION_EXECUTE_HANDLER) {
-        EVASION_LOG_ERROR("REAL_ATTACH", "OnRealAttach: CRITICAL EXCEPTION CAUGHT!");
-    }
+
+    EVASION_LOG_SUCCESS("ATTACH", "Upstream runtime modules initialized");
 }
 
-// MSDFMode CVar is owned by the fork (fork Hooks/CVar types) and forwards its parsed value to
-// the isolated MSDF library. 0 = disabled, 1 = enabled, 2 = enabled-unsafe.
-static Console::CVar* s_cvar_MSDFMode = nullptr;
-static int CVarHandler_MSDFMode(Console::CVar*, const char*, const char* value, LPVOID)
-{
-    MSDF::setMode(value ? atoi(value) : 1);
-    return 1;
-}
-
-static void OnAttach()
-{
-    // Set up basic hooks only - no world detection needed
-    // Stock-client (base 3.3.5a 12340 / Project Epoch) bypass for the "invalid function pointer"
-    // integrity check, plus TOS/EULA auto-accept. From upstream v37; someweirdhuman PR #34 dropped
-    // these for the OLD-Epoch (modified) client, but the current stock client needs them.
-    *(DWORD*)0x00D415B8 = 1;
-    *(DWORD*)0x00D415BC = 0x7FFFFFFF;
-    *(DWORD*)0x00B6AF54 = 1; // TOSAccepted
-    *(DWORD*)0x00B6AF5C = 1; // EULAAccepted
-    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: DetourTransactionBegin");
-    DetourTransactionBegin();
-    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: DetourUpdateThread(GetCurrentThread())");
-    DetourUpdateThread(GetCurrentThread());
-    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: Initializing Hooks");
-    Hooks::initialize(); // Basic hook setup
-    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: Hooks initialized");
-    Hooks::FrameXML::registerLuaLib(lua_openawesomewotlk);
-    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: AwesomeWotlk compatibility marker queued (version 40)");
-    // Initialize modules that only register CVars/handlers and one small detour, safe pre-world
-    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: Initializing NamePlates");
-    NamePlates::initialize();
-    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: NamePlates initialized");
-    // Isolated MSDF/D3D vector fonts. Registered OFF by default (MSDFMode "0"): the D3D9 + font
-    // hooks are attached lazily by MSDF::setMode only when the user sets MSDFMode >= 1, so a
-    // client whose addresses differ from base 3.3.5a 12340 (e.g. Project Epoch build 12341) is
-    // never touched unless opted in. Enabling it on an incompatible client crashes with
-    // ERROR #134 "Invalid function pointer" at the login screen (the D3D font hooks fire there).
-    // MSDF vector fonts: registered OFF by default; hooks attach lazily only on MSDFMode >= 1.
-    Hooks::FrameXML::registerCVar(&s_cvar_MSDFMode, "MSDFMode", NULL, (Console::CVarFlags)1, "1", CVarHandler_MSDFMode);
-    // Per-session chat/combat log filename CVars.
-    Misc::registerLogSessionCVars();
-    // Misc: interaction button (QueueInteract keybind) + cameraFov / showPlayer / interactionAngle
-    // / interactionMode CVars + the misc Lua API.
-    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: Initializing Misc (interaction + camera/showPlayer CVars)");
-    Misc::initialize();
-    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: Misc initialized");
-    // Spell: enableStancePatch CVar + GetSpellBaseCooldown. Must be queued here, not in
-    // OnRealAttach: registerCVar only queues, and CVars_Initialize_hk drains that queue during
-    // client startup, long before OnRealAttach fires. The cast detour itself is attached lazily
-    // by the CVar handler, so this stays a pure registration and touches nothing when off.
-    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: Initializing Spell (enableStancePatch + GetSpellBaseCooldown)");
-    Spell::initialize();
-    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: Spell initialized");
-    // UnitAPI: UnitIsControlled/Disarmed/Silenced, UnitOccupations, UnitOwner, UnitTokenFromGUID.
-    // Pure Lua registration -- no detours, only ObjectMgr reads -- so it must be queued here to
-    // land before FrameXML opens, same as the other registerLuaLib modules.
-    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: Initializing UnitAPI (unit flag/owner/token queries)");
-    UnitAPI::initialize();
-    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: UnitAPI initialized");
-
-    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: Registering Inventory API");
-    Inventory::initialize();
-    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: Inventory API registered");
-    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: Registering Item API");
-    Item::initialize();
-    EVASION_LOG_SUCCESS("ATTACH", "OnAttach: Item API registered");
-    
-    {
-        LONG detErr = DetourTransactionCommit();
-        if (detErr == NO_ERROR) {
-            EVASION_LOG_SUCCESS("ATTACH", "OnAttach: Detour transaction committed (status=0)");
-        } else {
-            EVASION_LOG_ERROR("ATTACH", std::string("OnAttach: Detour transaction commit failed (status=") + std::to_string(detErr) + ")");
-        }
-    }
-
-}
-
-static DWORD WINAPI AttachThread(LPVOID) {
-    __try {
-        EVASION_LOG_SUCCESS("ATTACH", "AttachThread: Starting execution");
-        OnAttach();
-        EVASION_LOG_SUCCESS("ATTACH", "AttachThread: OnAttach completed");
-    }
-    __except(EXCEPTION_EXECUTE_HANDLER) {
-        EVASION_LOG_ERROR("ATTACH", std::string("AttachThread: EXCEPTION CAUGHT (code=") +
-            std::to_string(GetExceptionCode()) + ")");
-    }
+DWORD WINAPI attachThread(LPVOID) {
+    EvasionLogger::Logger::Initialize(false, true);
+    EVASION_LOG_SUCCESS("INIT", "Asynchronous initialization started");
+    onAttach();
     return 0;
 }
+}  // namespace
 
-int __stdcall DllMain(HMODULE hModule, DWORD reason, LPVOID)
-{
+BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
-        // Emergency crash protection
-        __try {
-            // Logging is enabled by default; set AWESOME_VERBOSE=0 to disable it.
-            bool verboseMode = true;
-            char* envVar = nullptr;
-            size_t len = 0;
-            if (_dupenv_s(&envVar, &len, "AWESOME_VERBOSE") == 0 && envVar != nullptr) {
-                verboseMode = strcmp(envVar, "0") != 0 && _stricmp(envVar, "false") != 0;
-                free(envVar);
-            }
-            
-            // Initialize logging FIRST - respect verbosity setting
-            EvasionLogger::Logger::Initialize(false, verboseMode);
-            if (verboseMode) {
-                EVASION_LOG_SUCCESS("INIT", "DLL_PROCESS_ATTACH started");
-            }
-            
-            DisableThreadLibraryCalls(hModule);
-            
-            
-            // Let the game stabilize before doing anything (removed)
-            // Sleep(2000); // removed to ensure CVars are available before addons run
-            EVASION_LOG_SUCCESS("INIT", "Post-attachment stabilization skipped (no delay)");
-            
-            // Basic attachment and hook setup
-            HANDLE h1 = CreateThread(nullptr, 0, AttachThread, nullptr, 0, nullptr);
-            if (h1) {
-                CloseHandle(h1);
-                EVASION_LOG_SUCCESS("INIT", "AttachThread started successfully");
-            } else {
-                EVASION_LOG_ERROR("INIT", "AttachThread creation failed");
-            }
-            
-            
-            EVASION_LOG_SUCCESS("INIT", "DLL_PROCESS_ATTACH completed successfully");
+        DisableThreadLibraryCalls(module);
+        HANDLE thread = CreateThread(nullptr, 0, attachThread, nullptr, 0, nullptr);
+        if (thread == nullptr) {
+            OutputDebugStringW(L"[AwesomeEpoch] failed to start initialization thread.\n");
+            return TRUE;
         }
-        __except(EXCEPTION_EXECUTE_HANDLER) {
-            // Log the crash if possible
-            EVASION_LOG_ERROR("INIT", "CRITICAL: Exception in DllMain!");
-            return 0; // Fail DLL load to prevent further crashes
-        }
+        CloseHandle(thread);
     }
-    else if (reason == DLL_PROCESS_DETACH) {
-        __try {
-            EVASION_LOG_SUCCESS("CLEANUP", "DLL_PROCESS_DETACH started");
-            EvasionLogger::Logger::Cleanup();
-        }
-        __except(EXCEPTION_EXECUTE_HANDLER) {
-            // Silent cleanup failure
-        }
-    }
-    return 1;
+    return TRUE;
 }

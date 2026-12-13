@@ -7,23 +7,29 @@ AwesomeEpoch adds modern quality-of-life features to the 32-bit World of Warcraf
 - **Stance & Form Dancing**: Change stance or form and cast another spell in the **same click**.
   - Put the stance line above the ability it enables. A macro that casts the ability first and swaps stance afterwards was written for the old two-click behaviour and will still take two clicks.
 - **Modern Interaction Button**: Adds a modern client-style interaction button for smoother gameplay.
-- **Advanced Nameplates API**: Enables WeakAuras to anchor reactive spells such as Overpower and display castbars over enemy nameplates.
+- **Action camera**: Adds ActionCam presets and command support, dynamic pitch, head movement, over-shoulder view, target-focused framing, smoothing, zoom spring, and collision recovery.
+- **Camera API and events**: Adds `GetCameraZoom`, `GetCameraFOVDefaults`, `CenterCamera`, and player moving/looking/turning events.
+- **Advanced nameplates**: Adds positioning and screen clamping, mouse interaction controls, freezing, occlusion/fading, and built-in cast-bar controls.
 - **Cursor-Targeted Macros**: `[@cursor]` and `[@playerlocation]` place ground-targeted spells without the second click — `/cast [@cursor] Blizzard`.
 - **See-Through-Walls Camera**: Retail-style camera collision fades obstructions instead of snap-zooming. Enable with `/console cameraIndirectVisibility 1`; set fade strength with `cameraIndirectAlpha` (0.6–1.0).
-- **Unit Info API**: Adds `UnitIsSilenced`, `UnitIsDisarmed`, `UnitIsControlled`, `UnitOccupations`, `UnitOwner`, `UnitTokenFromGUID`, and `GetSpellBaseCooldown` for addons and WeakAuras.
-- **MSDF Vector Fonts**: Crisp, vector-based text rendering controlled by `MSDFMode` (`0` = off, `1` = on, `2` = on including unsafe fonts). Requires the included `skia.dll`.
-- **Additional QoL Features**: Various enhancements to improve gameplay.
+- **Miscellaneous APIs and controls**: Adds frame capture, extended interaction filtering/highlighting, longer tab-target range, projected-texture control, ground-target clamping, portrait resolution and object-highlight modes, plus configurable chat bubbles.
+- **UI fixes**: Includes half-pixel correction, selectable texture sampling, pixel snapping, cooldown-swipe and cast-interruptible indicator fixes, and mouse-polling improvements.
+- **World culling**: Adds the `worldCullMode` visibility-culling controls.
+- **Unit and item APIs**: Adds `UnitIsSilenced`, `UnitIsDisarmed`, `UnitIsControlled`, `UnitOccupations`, `UnitOwner`, `UnitTokenFromGUID`, `GetSpellBaseCooldown`, and the upstream item/inventory API extensions.
+- **MSDF vector fonts**: Crisp vector-based text rendering controlled by `MSDFMode` (`0` = off, `1` = on, `2` = on including unsafe fonts; default `0`) and `MSDFOutlinePass` (default `0`). Requires the included `skia.dll`.
+- **Optional LuaJIT**: LuaJIT replacement is controlled by `luaSwap` and is off by default.
+- **Included addons**: Addons.zip contains AwesomeEpochManager, Flash, AwesomeCVar, and DynamicCam.
 
 ## Installation on Linux (Proton/Wine)
 
-Use the 32-bit WoW 3.3.5a client (build 12340). Download and extract `AwesomeEpoch.zip`, then copy these files beside `Wow.exe`:
+Use the 32-bit Project Epoch 3.3.5a client (build 12342). Download and extract `AwesomeEpoch.zip`, then copy these files beside `Wow.exe`:
 
 - `version.dll`
 - `AwesomeWotlkLib.dll`
 - `skia.dll`
 - `Fonts_AwesomeWotLK/` (optional custom `.ttf`/`.otf` fonts; see its `README.txt`)
 
-Extract `Addons.zip` into the client's `Interface/AddOns` directory. It contains AwesomeEpochManager and Flash. PlateCastBarFixed is available [here](https://github.com/thierbig/PlateCastBar-3.3.5-Fixed/archive/refs/heads/main.zip); WeakAuras is optional ([NoM0Re version](https://github.com/NoM0Re/WeakAuras-WotLK/archive/refs/heads/master.zip)).
+Extract `Addons.zip` into the client's `Interface/AddOns` directory. It contains AwesomeEpochManager, Flash, AwesomeCVar, and DynamicCam. WeakAuras is optional ([NoM0Re version](https://github.com/NoM0Re/WeakAuras-WotLK/archive/refs/heads/master.zip)).
 
 Enable the native proxy with `WINEDLLOVERRIDES="version=n,b"`:
 
@@ -35,9 +41,19 @@ Enable the native proxy with `WINEDLLOVERRIDES="version=n,b"`:
 
 Without this override, Wine uses its built-in `version.dll` and the client runs unmodified.
 
+### Optional startup arguments
+
+The DLL accepts the upstream client arguments `/character <name>`, `/realmlist <address>`,
+`/realmname <name>`, `/login <account>`, and `/password <password>`. These are optional and
+require no launcher. Avoid storing a password in persistent Lutris launch arguments because
+process arguments may be visible to other users on the system.
+
+LuaJIT remains opt-in: leave `luaSwap` at its default value `0` unless you specifically want to
+replace the client's Lua VM.
+
 ## Build from source on Linux
 
-On CachyOS/Arch Linux, install the build tools and xwin:
+On CachyOS/Arch Linux, install the build tools and xwin (CMake 3.28 or newer):
 
 ```bash
 sudo pacman -S cmake ninja clang lld llvm
@@ -58,8 +74,9 @@ The output is in `build/Release/`. To build a debug configuration, run `scripts/
 
 - **The proxy is not loading**: Confirm `version.dll` is beside `Wow.exe` and that the launch environment includes `WINEDLLOVERRIDES="version=n,b"`. Run with `WINEDEBUG=+loaddll` and look for `version.dll` loaded as `native`.
 - **The feature DLL does not load**: Keep `AwesomeWotlkLib.dll` and `skia.dll` beside `version.dll` and `Wow.exe`. All three files must be the 32-bit release builds.
-- **Inspect startup logs**: Logging is enabled by default. The log is `evasion_log.txt` beside `Wow.exe` and the DLLs. Set `AWESOME_VERBOSE=0` to disable it.
+- **Inspect startup logs**: `evasion_log.txt` is created beside `Wow.exe` on every launch and records native initialization and Lua registration diagnostics.
 - **A custom font is missing**: Put supported `.ttf` or `.otf` files in `Fonts_AwesomeWotLK/` beside the DLLs.
+- **Lua compatibility**: `luaSwap` defaults to `0`; do not enable it unless you want the optional LuaJIT VM replacement.
 
 ### Interaction Button for handheld console
 <img width="930" height="102" alt="image" src="https://github.com/user-attachments/assets/cdd0fc44-e796-4891-a722-1f5f1932e25d" />
@@ -67,9 +84,6 @@ The output is in `build/Release/`. To build a debug configuration, run `scripts/
 ### AwesomeEpochManager Addon
 <img width="365" height="503" alt="image" src="https://github.com/user-attachments/assets/db57b337-9bff-4bc7-b82a-b134e7c18ed6" />
 <img width="1216" height="911" alt="image" src="https://github.com/user-attachments/assets/674fb2f8-3efb-47c7-81d9-6394d6338248" />
-
-### Enabling Castbars
-To enable castbars over all enemy nameplates, install [PlateCastBarFixed](https://github.com/thierbig/PlateCastBar-3.3.5-Fixed/archive/refs/heads/main.zip).
 
 ## Credits
 AwesomeEpoch is built upon the **awesome_wotlk** project by **[someweirdhuman](https://github.com/someweirdhuman)**, **[NoM0Re](https://github.com/NoM0Re)** and **[FrostAtom](https://github.com/FrostAtom)**. Their work on [awesome_wotlk](https://github.com/someweirdhuman/awesome_wotlk) enables the modern CVar features that make this project possible. Thank you for your contributions to the WoW community!
@@ -86,4 +100,5 @@ AwesomeEpoch is built upon the **awesome_wotlk** project by **[someweirdhuman](h
 - Feel free to use my other custom Epoch Weakauras: [https://wago.io/p/thierbig](https://wago.io/p/thierbig)
 
 ## License
-This project is licensed under the MIT License.
+The native project is licensed under the GNU GPL v3; the release archives include its license.
+Bundled addons retain their own license notices.

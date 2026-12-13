@@ -1,188 +1,126 @@
 #include "UnitAPI.h"
-#include "GameClient.h"
-#include "Hooks.h"
+
+#include <array>
+#include <format>
+#include <string>
+
+#include "Extensions.h"
 #include "NamePlates.h"
 
-extern int getTokenId(guid_t guid);
+#include "ObjectManager/CGUnit_C.h"
+#include "include/Lib/Lua.h"
 
-static int lua_UnitHasFlag(lua_State* L, uint32_t flag) {
-    Unit* unit = (Unit*)ObjectMgr::Get(luaL_checkstring(L, 1), TYPEMASK_UNIT);
-    if (unit && (unit->entry->flags & flag)) {
-        lua_pushnumber(L, 1);
+namespace {
+bool checkToken(LuaState* l, const char* token, guid_t guid) {
+    if (const guid_t guid_t = object_mgr::guidFromUnitId{}(token); guid_t == guid) {
+        lua::pushString(l, token);
+        return true;
+    }
+    return false;
+}
+
+bool checkIndexedTokens(LuaState* l, const char* base, int start, int end, guid_t guid) {
+    for (int i = start; i <= end; ++i) {
+        std::string token = std::format("{}{}", base, i);
+        if (checkToken(l, token.c_str(), guid)) { return true; }
+    }
+    return false;
+}
+
+int unitHasFlag(LuaState* l, uint32_t flag) {
+    if (!lua::isString(l, 1)) { lua::throwError(l, "Usage: %s(unitID)"); }
+    auto* unit = object_mgr::get<CGUnit_C>(object_mgr::guidFromUnitId{}(lua::checkString(l, 1)), eTypemaskUnit);
+    if ((unit != nullptr) && ((unit->descriptors_->flags & flag) != 0u)) {
+        lua::pushNumber(l, 1);
         return 1;
     }
     return 0;
 }
+}  // namespace
 
-static int lua_UnitIsControlled(lua_State* L) {
-    static constexpr uint32_t controlledFlags = UNIT_FLAG_FLEEING | UNIT_FLAG_CONFUSED | UNIT_FLAG_STUNNED | UNIT_FLAG_PACIFIED;
-    return lua_UnitHasFlag(L, controlledFlags);
+namespace {
+int luaUnitIsControlled(LuaState* l) {
+    return unitHasFlag(l, eUnitFlagFleeing | eUnitFlagConfused | eUnitFlagStunned | eUnitFlagPacified);
 }
 
-static int lua_UnitIsDisarmed(lua_State* L) {
-    return lua_UnitHasFlag(L, UNIT_FLAG_DISARMED);
-}
+int luaUnitIsDisarmed(LuaState* l) { return unitHasFlag(l, eUnitFlagDisarmed); }
 
-static int lua_UnitIsSilenced(lua_State* L) {
-    return lua_UnitHasFlag(L, UNIT_FLAG_SILENCED);
-}
+int luaUnitIsSilenced(LuaState* l) { return unitHasFlag(l, eUnitFlagSilenced); }
 
-/*
-enum NPCFlags : uint32_t
-{
-    UNIT_NPC_FLAG_NONE = 0x00000000,       // SKIP
-    UNIT_NPC_FLAG_GOSSIP = 0x00000001,       // TITLE has gossip menu DESCRIPTION 100%
-    UNIT_NPC_FLAG_QUESTGIVER = 0x00000002,       // TITLE is quest giver DESCRIPTION guessed, probably ok
-    UNIT_NPC_FLAG_UNK1 = 0x00000004,
-    UNIT_NPC_FLAG_UNK2 = 0x00000008,
-    UNIT_NPC_FLAG_TRAINER = 0x00000010,       // TITLE is trainer DESCRIPTION 100%
-    UNIT_NPC_FLAG_TRAINER_CLASS = 0x00000020,       // TITLE is class trainer DESCRIPTION 100%
-    UNIT_NPC_FLAG_TRAINER_PROFESSION = 0x00000040,       // TITLE is profession trainer DESCRIPTION 100%
-    UNIT_NPC_FLAG_VENDOR = 0x00000080,       // TITLE is vendor (generic) DESCRIPTION 100%
-    UNIT_NPC_FLAG_VENDOR_AMMO = 0x00000100,       // TITLE is vendor (ammo) DESCRIPTION 100%, general goods vendor
-    UNIT_NPC_FLAG_VENDOR_FOOD = 0x00000200,       // TITLE is vendor (food) DESCRIPTION 100%
-    UNIT_NPC_FLAG_VENDOR_POISON = 0x00000400,       // TITLE is vendor (poison) DESCRIPTION guessed
-    UNIT_NPC_FLAG_VENDOR_REAGENT = 0x00000800,       // TITLE is vendor (reagents) DESCRIPTION 100%
-    UNIT_NPC_FLAG_REPAIR = 0x00001000,       // TITLE can repair DESCRIPTION 100%
-    UNIT_NPC_FLAG_FLIGHTMASTER = 0x00002000,       // TITLE is flight master DESCRIPTION 100%
-    UNIT_NPC_FLAG_SPIRITHEALER = 0x00004000,       // TITLE is spirit healer DESCRIPTION guessed
-    UNIT_NPC_FLAG_SPIRITGUIDE = 0x00008000,       // TITLE is spirit guide DESCRIPTION guessed
-    UNIT_NPC_FLAG_INNKEEPER = 0x00010000,       // TITLE is innkeeper
-    UNIT_NPC_FLAG_BANKER = 0x00020000,       // TITLE is banker DESCRIPTION 100%
-    UNIT_NPC_FLAG_PETITIONER = 0x00040000,       // TITLE handles guild/arena petitions DESCRIPTION 100% 0xC0000 = guild petitions, 0x40000 = arena team petitions
-    UNIT_NPC_FLAG_TABARDDESIGNER = 0x00080000,       // TITLE is guild tabard designer DESCRIPTION 100%
-    UNIT_NPC_FLAG_BATTLEMASTER = 0x00100000,       // TITLE is battlemaster DESCRIPTION 100%
-    UNIT_NPC_FLAG_AUCTIONEER = 0x00200000,       // TITLE is auctioneer DESCRIPTION 100%
-    UNIT_NPC_FLAG_STABLEMASTER = 0x00400000,       // TITLE is stable master DESCRIPTION 100%
-    UNIT_NPC_FLAG_GUILD_BANKER = 0x00800000,       // TITLE is guild banker DESCRIPTION cause client to send 997 opcode
-    UNIT_NPC_FLAG_SPELLCLICK = 0x01000000,       // TITLE has spell click enabled DESCRIPTION cause client to send 1015 opcode (spell click)
-    UNIT_NPC_FLAG_PLAYER_VEHICLE = 0x02000000,       // TITLE is player vehicle DESCRIPTION players with mounts that have vehicle data should have it set
-    UNIT_NPC_FLAG_MAILBOX = 0x04000000        // TITLE is mailbox
-};
-*/
-static int lua_UnitOccupations(lua_State* L)
-{
-    Unit* unit = (Unit*)ObjectMgr::Get(luaL_checkstring(L, 1), TYPEMASK_UNIT);
-    if (!unit)
-        return 0;
-    lua_pushnumber(L, unit->entry->npc_flags);
+int luaUnitOccupations(LuaState* l) {
+    if (!lua::isString(l, 1)) { lua::throwError(l, "Usage: %s(unitID)"); }
+    auto* unit = object_mgr::get<CGUnit_C>(object_mgr::guidFromUnitId{}(lua::checkString(l, 1)), eTypemaskUnit);
+    if (unit == nullptr) { return 0; }
+    lua::pushNumber(l, unit->descriptors_->npc_flags);
     return 1;
 }
 
-static int lua_UnitOwner(lua_State* L)
-{
-    Unit* unit = (Unit*)ObjectMgr::Get(luaL_checkstring(L, 1), TYPEMASK_UNIT);
-    if (!unit)
-        return 0;
-    guid_t ownerGuid = unit->entry->summonedBy ? unit->entry->summonedBy : unit->entry->createdBy;
-    if (!ownerGuid)
-        return 0;
+int luaUnitOwner(LuaState* l) {
+    if (!lua::isString(l, 1)) { lua::throwError(l, "Usage: %s(unitID)"); }
+    auto* unit = object_mgr::get<CGUnit_C>(object_mgr::guidFromUnitId{}(lua::checkString(l, 1)), eTypemaskUnit);
+    if (unit == nullptr) { return 0; }
 
-    char guidStr[32];
-    snprintf(guidStr, sizeof(guidStr), "0x%llx", ownerGuid);
-    lua_pushstring(L, ObjectMgr::UnitNameFromGuid(ownerGuid));
-    lua_pushstring(L, guidStr);
+    UnitEntry* desc = unit->descriptors_;
+    guid_t owner_guid = (desc->summoned_by != 0u) ? desc->summoned_by : desc->created_by;
+    if (owner_guid == 0u) { return 0; }
 
+    auto* owner = object_mgr::get<CGUnit_C>(owner_guid, eTypemaskUnit);
+    if (owner == nullptr) { return 0; }
+
+    const char* name = owner->getObjectName();
+    lua::pushString(l, (name != nullptr) ? name : "UNKNOWN");
+
+    std::string guid_str = std::format("0x{:016X}", owner_guid);
+    lua::pushString(l, guid_str.c_str());
     return 2;
 }
 
-static int lua_UnitTokenFromGUID(lua_State* L) {
-    guid_t guid = ObjectMgr::HexString2Guid(luaL_checkstring(L, 1));
-    if (!guid || !((Unit*)ObjectMgr::Get(guid, TYPEMASK_UNIT)))
-        return 0;
+int luaUnitTokenFromGuid(LuaState* l) {
+    if (!lua::isString(l, 1)) { lua::throwError(l, "Usage: %s(GUID)"); }
 
-    auto checkToken = [&](const char* token) -> bool {
-        Unit* unit = (Unit*)ObjectMgr::Get(token, TYPEMASK_UNIT);
-        return unit && ObjectMgr::GetGuidByUnitID(token) == guid;
-    };
+    guid_t guid = object_mgr::str2Guid{}(lua::checkString(l, 1));
+    if ((guid == 0u) || ((object_mgr::get<CGUnit_C>(guid, eTypemaskUnit)) == nullptr)) { return 0; }
 
-    const char* singleTokens[] = { "player", "vehicle", "pet", "target", "focus", "mouseover" };
-    for (const char* token : singleTokens) {
-        if (checkToken(token)) {
-            lua_pushstring(L, token);
-            return 1;
-        }
+    for (const char* token : {"player", "vehicle", "pet", "target", "focus", "mouseover"}) {
+        if (checkToken(l, token, guid)) { return 1; }
     }
 
-    auto checkIndexedTokens = [&](const char* base, int start, int end) -> bool {
-        char token[16];
-        for (int i = start; i <= end; ++i) {
-            snprintf(token, sizeof(token), "%s%d", base, i);
-            if (checkToken(token)) {
-                lua_pushstring(L, token);
-                return true;
-            }
-        }
-        return false;
-    };
+    if (checkIndexedTokens(l, "party", 1, 4, guid)) { return 1; }
+    if (checkIndexedTokens(l, "partypet", 1, 4, guid)) { return 1; }
+    if (checkIndexedTokens(l, "raid", 1, 40, guid)) { return 1; }
+    if (checkIndexedTokens(l, "raidpet", 1, 40, guid)) { return 1; }
+    if (checkIndexedTokens(l, "arena", 1, 5, guid)) { return 1; }
+    if (checkIndexedTokens(l, "arenapet", 1, 5, guid)) { return 1; }
+    if (checkIndexedTokens(l, "boss", 1, 5, guid)) { return 1; }
 
-    if (checkIndexedTokens("party", 1, 4)) return 1;
-    if (checkIndexedTokens("partypet", 1, 4)) return 1;
-    if (checkIndexedTokens("raid", 1, 40)) return 1;
-    if (checkIndexedTokens("raidpet", 1, 40)) return 1;
-    if (checkIndexedTokens("arena", 1, 5)) return 1;
-    if (checkIndexedTokens("arenapet", 1, 5)) return 1;
-    if (checkIndexedTokens("boss", 1, 5)) return 1;
-
-    int tokenId = getTokenId(guid);
-    if (tokenId > 0) {
-        char token[16];
-        snprintf(token, sizeof(token), "nameplate%d", tokenId + 1);
-        lua_pushstring(L, token);
+    int token_id = name_plates::getTokenId(guid);
+    if (token_id >= 0) {
+        std::string token = std::format("nameplate{}", token_id + 1);
+        lua::pushString(l, token.c_str());
         return 1;
     }
-
-    return 0;
-}
-    /*
-    Unit* npc = (Unit*)ObjectMgr::Get("npc", TYPEMASK_UNIT);
-    if (npc && ObjectMgr::GetGuidByUnitID("npc") == guid) {
-        lua_pushstring(L, "npc");
-        return 1;
-    }
-    */
-
-    /*
-    Unit* softenemy = (Unit*)ObjectMgr::Get("softenemy", TYPEMASK_UNIT);
-    if (softenemy && ObjectMgr::GetGuidByUnitID("softenemy") == guid) {
-        lua_pushstring(L, "softenemy");
-        return 1;
-    }
-
-    Unit* softfriend = (Unit*)ObjectMgr::Get("softfriend", TYPEMASK_UNIT);
-    if (softfriend && ObjectMgr::GetGuidByUnitID("softfriend") == guid) {
-        lua_pushstring(L, "softfriend");
-        return 1;
-    }
-
-    Unit* softinteract = (Unit*)ObjectMgr::Get("softinteract", TYPEMASK_UNIT);
-    if (softinteract && ObjectMgr::GetGuidByUnitID("softinteract") == guid) {
-        lua_pushstring(L, "softinteract");
-        return 1;
-    }
-    */
-
-
-static int lua_openunitlib(lua_State* L)
-{
-    luaL_Reg funcs[] = {
-        { "UnitIsControlled", lua_UnitIsControlled },
-        { "UnitIsDisarmed", lua_UnitIsDisarmed },
-        { "UnitIsSilenced", lua_UnitIsSilenced },
-        { "UnitOccupations", lua_UnitOccupations },
-        { "UnitOwner", lua_UnitOwner },
-        { "UnitTokenFromGUID", lua_UnitTokenFromGUID },
-    };
-
-    for (auto& [name, func] : funcs) {
-        lua_pushcfunction(L, func);
-        lua_setglobal(L, name);
-    }
-
     return 0;
 }
 
-void UnitAPI::initialize()
-{
-    Hooks::FrameXML::registerLuaLib(lua_openunitlib);
+int luaOpenUnit(LuaState* l) {
+    static constexpr std::array<lua::LuaLReg, 5> kFuncs = {{
+        {.name = "UnitIsControlled", .func = luaUnitIsControlled},
+        {.name = "UnitIsDisarmed", .func = luaUnitIsDisarmed},
+        {.name = "UnitOccupations", .func = luaUnitOccupations},
+        {.name = "UnitOwner", .func = luaUnitOwner},
+        {.name = "UnitTokenFromGUID", .func = luaUnitTokenFromGuid},
+    }};
+    for (const auto& [name, func] : kFuncs) {
+        lua::pushCFunction(l, func);
+        lua::setGlobal(l, name);
+    }
+
+    // replaces the engine's voice-chat UnitIsSilenced(name[, channel]) (0x004FCCF0);
+    // kept for compatibility with addons built against this API since the original release
+    lua::pushCFunction(l, luaUnitIsSilenced);
+    lua::setGlobal(l, "UnitIsSilenced", true);
+    return 0;
 }
+}  // namespace
+
+void unit_api::initialize(hookkit::HookTransaction&) { extensions::console::kLuaLibRegistry->add(luaOpenUnit); }
